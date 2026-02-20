@@ -78,6 +78,7 @@ class MakefileMCPServer:
         parser: MakefileParser | None = None,
         executor: MakeExecutor | None = None,
         allowed_targets: list[str] | None = None,
+        allowed_variables: list[str] | None = None,
         max_output_chars: int = 0,
         write_to_file: bool = False,
         temp_dir: str = "/tmp",  # nosec B108 - Standard default, configurable by user
@@ -86,6 +87,7 @@ class MakefileMCPServer:
         self.parser = parser or RegexMakefileParser()
         self.executor = executor or SubprocessMakeExecutor()
         self.allowed_targets = set(allowed_targets) if allowed_targets else None
+        self.allowed_variables = {v.upper() for v in allowed_variables} if allowed_variables else None
         self.max_output_chars = max_output_chars
         self.write_to_file = write_to_file
         self.temp_dir = temp_dir
@@ -255,6 +257,20 @@ class MakefileMCPServer:
                          f"Variables like PATH, LD_PRELOAD, and SHELL are blocked because "
                          f"they can be exploited for privilege escalation or code injection.",
                 )]
+
+            # Layer 2: If allowlist configured, reject unlisted variables
+            if self.allowed_variables is not None:
+                not_allowed = {k for k in variables if k.upper() not in self.allowed_variables}
+                if not_allowed:
+                    not_allowed_list = ", ".join(sorted(not_allowed))
+                    allowed_list = ", ".join(sorted(self.allowed_variables))
+                    logger.warning(f"Rejected variables not in allowlist: {not_allowed_list}")
+                    return [TextContent(
+                        type="text",
+                        text=f"Error: Variables not allowed: {not_allowed_list}. "
+                             f"Allowed variables: {allowed_list}",
+                    )]
+
             env.update(variables)
 
         # Get timeout (default to 300 seconds)

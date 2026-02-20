@@ -515,3 +515,53 @@ class TestVariableSecurity:
         assert "PATH" in result[0].text
         assert "LD_PRELOAD" in result[0].text
         assert len(executor.executed_targets) == 0
+
+    @pytest.mark.anyio
+    async def test_allowed_variables_permits_listed(self) -> None:
+        """When allowed_variables is set, listed vars are permitted."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor, allowed_variables=["VAR", "DEBUG"])
+        await server.initialize()
+
+        await server._handle_call_tool("echo-var", {"variables": {"VAR": "hello"}})
+
+        assert "echo-var" in executor.executed_targets
+
+    @pytest.mark.anyio
+    async def test_allowed_variables_rejects_unlisted(self) -> None:
+        """When allowed_variables is set, unlisted vars are rejected."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor, allowed_variables=["VAR"])
+        await server.initialize()
+
+        result = await server._handle_call_tool("echo-var", {"variables": {"SNEAKY": "value"}})
+
+        assert "not allowed" in result[0].text.lower() or "not in the allowed" in result[0].text.lower()
+        assert len(executor.executed_targets) == 0
+
+    @pytest.mark.anyio
+    async def test_allowed_variables_still_blocks_dangerous(self) -> None:
+        """Even if PATH is in allowed_variables, blocklist wins."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor, allowed_variables=["PATH", "VAR"])
+        await server.initialize()
+
+        result = await server._handle_call_tool("echo-var", {"variables": {"PATH": "/evil"}})
+
+        assert "Blocked" in result[0].text or "blocked" in result[0].text
+        assert len(executor.executed_targets) == 0
+
+    @pytest.mark.anyio
+    async def test_no_variables_passes_through(self) -> None:
+        """When no variables are passed, no filtering needed."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor, allowed_variables=["VAR"])
+        await server.initialize()
+
+        await server._handle_call_tool("success", {})
+
+        assert "success" in executor.executed_targets

@@ -30,6 +30,14 @@ def main():
         nargs="+",
         help="Allowlist of allowed targets (default: all non-internal targets)",
     )
+    parser.add_argument(
+        "--allowed-variables",
+        nargs="+",
+        help=(
+            "Allowlist of environment variable names that can be passed"
+            " via the variables parameter (default: all non-blocked)"
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -45,6 +53,7 @@ def main():
     server = MakefileMCPServer(
         makefile_path=args.makefile,
         allowed_targets=args.allowed_targets,
+        allowed_variables=args.allowed_variables,
     )
 
     asyncio.run(server.run())

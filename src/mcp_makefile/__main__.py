@@ -93,6 +93,11 @@ def cmd_serve(args):
     if not allowed_targets and os.getenv("MCP_MAKEFILE_ALLOWED_TARGETS"):
         allowed_targets = [t.strip() for t in os.getenv("MCP_MAKEFILE_ALLOWED_TARGETS", "").split(",") if t.strip()]
 
+    # Allowed variables from env (comma-separated) or args
+    allowed_variables = args.allowed_variables
+    if not allowed_variables and os.getenv("MCP_MAKEFILE_ALLOWED_VARIABLES"):
+        allowed_variables = [v.strip() for v in os.getenv("MCP_MAKEFILE_ALLOWED_VARIABLES", "").split(",") if v.strip()]
+
     # Max output chars from env or args
     max_output_chars = args.max_output_chars
     if os.getenv("MCP_MAKEFILE_MAX_OUTPUT_CHARS"):
@@ -123,6 +128,7 @@ def cmd_serve(args):
     server = MakefileMCPServer(
         makefile_path=makefile_path,
         allowed_targets=allowed_targets,
+        allowed_variables=allowed_variables,
         max_output_chars=max_output_chars,
         write_to_file=write_to_file,
         temp_dir=temp_dir,
@@ -205,6 +211,14 @@ Examples:
         "--allowed-targets",
         nargs="+",
         help="Allowlist of allowed targets (default: all non-internal targets)",
+    )
+    serve_parser.add_argument(
+        "--allowed-variables",
+        nargs="+",
+        help=(
+            "Allowlist of environment variable names that can be passed"
+            " via the variables parameter (default: all non-blocked)"
+        ),
     )
     serve_parser.add_argument(
         "--max-output-chars",

@@ -18,6 +18,10 @@ class TestEnvironmentConfiguration:
             args.log_level = "INFO"  # CLI default
             args.makefile = Path(__file__).parent.parent / "fixtures" / "simple.mk"
             args.allowed_targets = None
+            args.allowed_variables = None
+            args.max_output_chars = 0
+            args.write_to_file = False
+            args.temp_dir = "/tmp"
 
             with patch("mcp_makefile.__main__.setup_logging") as mock_logging:
                 with patch("mcp_makefile.__main__.MakefileMCPServer"):
@@ -37,6 +41,10 @@ class TestEnvironmentConfiguration:
             args.log_level = "INFO"
             args.makefile = Path("default/Makefile")
             args.allowed_targets = None
+            args.allowed_variables = None
+            args.max_output_chars = 0
+            args.write_to_file = False
+            args.temp_dir = "/tmp"
 
             with patch("mcp_makefile.__main__.setup_logging"):
                 with patch("mcp_makefile.__main__.MakefileMCPServer") as mock_server:
@@ -58,6 +66,10 @@ class TestEnvironmentConfiguration:
             args.log_level = "INFO"
             args.makefile = Path(__file__).parent.parent / "fixtures" / "simple.mk"
             args.allowed_targets = None  # Not set via CLI
+            args.allowed_variables = None
+            args.max_output_chars = 0
+            args.write_to_file = False
+            args.temp_dir = "/tmp"
 
             with patch("mcp_makefile.__main__.setup_logging"):
                 with patch("mcp_makefile.__main__.MakefileMCPServer") as mock_server:
@@ -83,6 +95,10 @@ class TestEnvironmentConfiguration:
             args.log_level = "WARNING"  # CLI override
             args.makefile = Path(__file__).parent.parent / "fixtures" / "simple.mk"
             args.allowed_targets = ["deploy"]  # CLI override
+            args.allowed_variables = None
+            args.max_output_chars = 0
+            args.write_to_file = False
+            args.temp_dir = "/tmp"
 
             with patch("mcp_makefile.__main__.setup_logging") as mock_logging:
                 with patch("mcp_makefile.__main__.MakefileMCPServer") as mock_server:
@@ -93,3 +109,25 @@ class TestEnvironmentConfiguration:
                 mock_logging.assert_called_once_with("DEBUG")  # Env var used for log level
                 call_args = mock_server.call_args
                 assert call_args[1]["allowed_targets"] == ["deploy"]  # CLI used for targets
+
+    def test_allowed_variables_from_env(self) -> None:
+        """Allowed variables can be set via environment variable."""
+        with patch.dict(os.environ, {"MCP_MAKEFILE_ALLOWED_VARIABLES": "VAR,DEBUG,VERBOSE"}):
+            from mcp_makefile.__main__ import cmd_serve
+
+            args = MagicMock()
+            args.log_level = "INFO"
+            args.makefile = Path(__file__).parent.parent / "fixtures" / "simple.mk"
+            args.allowed_targets = None
+            args.allowed_variables = None
+            args.max_output_chars = 0
+            args.write_to_file = False
+            args.temp_dir = "/tmp"
+
+            with patch("mcp_makefile.__main__.setup_logging"):
+                with patch("mcp_makefile.__main__.MakefileMCPServer") as mock_server:
+                    with patch("mcp_makefile.__main__.asyncio.run"):
+                        cmd_serve(args)
+
+                call_args = mock_server.call_args
+                assert call_args[1]["allowed_variables"] == ["VAR", "DEBUG", "VERBOSE"]
