@@ -441,3 +441,77 @@ class TestMakefileMCPServer:
         os.unlink(file_path)
         output_dir = Path(file_path).parent
         output_dir.rmdir()
+
+
+class TestVariableSecurity:
+    """Tests for environment variable filtering."""
+
+    @pytest.mark.anyio
+    async def test_blocked_variables_rejected(self) -> None:
+        """Dangerous env vars are always rejected."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor)
+        await server.initialize()
+
+        result = await server._handle_call_tool("success", {"variables": {"PATH": "/tmp/evil"}})
+
+        assert len(result) == 1
+        assert "Blocked" in result[0].text or "blocked" in result[0].text
+        assert "PATH" in result[0].text
+        assert len(executor.executed_targets) == 0
+
+    @pytest.mark.anyio
+    async def test_ld_preload_blocked(self) -> None:
+        """LD_PRELOAD is always blocked."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor)
+        await server.initialize()
+
+        result = await server._handle_call_tool("success", {"variables": {"LD_PRELOAD": "/tmp/evil.so"}})
+
+        assert "Blocked" in result[0].text or "blocked" in result[0].text
+        assert len(executor.executed_targets) == 0
+
+    @pytest.mark.anyio
+    async def test_safe_variables_allowed(self) -> None:
+        """Normal Make variables pass through."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor)
+        await server.initialize()
+
+        result = await server._handle_call_tool("echo-var", {"variables": {"VAR": "safe-value"}})
+
+        assert "Blocked" not in result[0].text
+        assert "echo-var" in executor.executed_targets
+
+    @pytest.mark.anyio
+    async def test_blocked_check_is_case_insensitive(self) -> None:
+        """Blocked variable check is case-insensitive for system vars."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor)
+        await server.initialize()
+
+        result = await server._handle_call_tool("success", {"variables": {"Path": "/tmp/evil"}})
+
+        assert "Blocked" in result[0].text or "blocked" in result[0].text
+        assert len(executor.executed_targets) == 0
+
+    @pytest.mark.anyio
+    async def test_multiple_blocked_variables_all_reported(self) -> None:
+        """All blocked vars reported when multiple are passed."""
+        makefile = FIXTURES_DIR / "exec-test.mk"
+        executor = DryRunMakeExecutor(mock_success=True)
+        server = MakefileMCPServer(makefile, executor=executor)
+        await server.initialize()
+
+        result = await server._handle_call_tool("success", {
+            "variables": {"PATH": "/evil", "LD_PRELOAD": "/evil.so", "VAR": "safe"}
+        })
+
+        assert "PATH" in result[0].text
+        assert "LD_PRELOAD" in result[0].text
+        assert len(executor.executed_targets) == 0

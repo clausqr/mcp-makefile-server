@@ -17,6 +17,48 @@ from mcp_makefile.exceptions import TargetNotFoundError
 
 logger = logging.getLogger(__name__)
 
+# Environment variables that are always blocked for security.
+# These could be used for privilege escalation or code injection
+# if an LLM is tricked into passing them via the variables parameter.
+BLOCKED_VARIABLES: frozenset[str] = frozenset({
+    # Path manipulation
+    "PATH",
+    "LD_LIBRARY_PATH",
+    "LD_PRELOAD",
+    "DYLD_LIBRARY_PATH",
+    "DYLD_INSERT_LIBRARIES",
+    "PYTHONPATH",
+    "NODE_PATH",
+    "RUBYLIB",
+    "PERL5LIB",
+    "CLASSPATH",
+    # Shell/execution
+    "SHELL",
+    "BASH_ENV",
+    "ENV",
+    "IFS",
+    "CDPATH",
+    # User identity
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "MAIL",
+    # Proxy (can redirect traffic)
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    # Linker/compiler hijacking
+    "CC",
+    "CXX",
+    "CFLAGS",
+    "CXXFLAGS",
+    "LDFLAGS",
+    "PKG_CONFIG_PATH",
+})
+
+_BLOCKED_VARIABLES_UPPER: frozenset[str] = frozenset(v.upper() for v in BLOCKED_VARIABLES)
+
 
 def setup_logging(level: str = "INFO") -> None:
     """Configure logging."""
@@ -198,9 +240,21 @@ class MakefileMCPServer:
                 TextContent(type="text", text="An unexpected error occurred. Please check the server logs for details.")
             ]
 
-        # Build environment from variables
+        # Build environment from variables (with security filtering)
         env = {}
         if variables := arguments.get("variables"):
+            # Check against blocklist (case-insensitive)
+            blocked_found = {k for k in variables if k.upper() in _BLOCKED_VARIABLES_UPPER}
+            if blocked_found:
+                blocked_list = ", ".join(sorted(blocked_found))
+                logger.warning(f"Blocked dangerous variables: {blocked_list}")
+                return [TextContent(
+                    type="text",
+                    text=f"Error: Blocked dangerous environment variables: {blocked_list}. "
+                         f"These variables cannot be set for security reasons. "
+                         f"Variables like PATH, LD_PRELOAD, and SHELL are blocked because "
+                         f"they can be exploited for privilege escalation or code injection.",
+                )]
             env.update(variables)
 
         # Get timeout (default to 300 seconds)
