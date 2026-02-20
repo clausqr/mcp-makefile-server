@@ -192,7 +192,12 @@ class MakefileMCPServer:
                     "properties": {
                         "variables": {
                             "type": "object",
-                            "description": "Make variables to pass (e.g., {'DEBUG': '1'})",
+                            "description": (
+                                f"Make variables to pass. Allowed: {', '.join(sorted(self.allowed_variables))}"
+                                if self.allowed_variables
+                                else "Make variables to pass (e.g., {'DEBUG': '1'})."
+                                " Some system variables are blocked for security."
+                            ),
                         },
                         "timeout": {
                             "type": "integer",

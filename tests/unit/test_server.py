@@ -555,6 +555,20 @@ class TestVariableSecurity:
         assert len(executor.executed_targets) == 0
 
     @pytest.mark.anyio
+    async def test_tool_schema_documents_allowed_variables(self) -> None:
+        """When allowed_variables is set, tool schema documents them."""
+        makefile = FIXTURES_DIR / "simple.mk"
+        server = MakefileMCPServer(makefile, allowed_variables=["VAR", "DEBUG"])
+        await server.initialize()
+
+        tools = await server._handle_list_tools()
+
+        for tool in tools:
+            var_schema = tool.inputSchema["properties"]["variables"]
+            assert "VAR" in var_schema["description"]
+            assert "DEBUG" in var_schema["description"]
+
+    @pytest.mark.anyio
     async def test_no_variables_passes_through(self) -> None:
         """When no variables are passed, no filtering needed."""
         makefile = FIXTURES_DIR / "exec-test.mk"
