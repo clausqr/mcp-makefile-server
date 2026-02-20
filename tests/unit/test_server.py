@@ -508,9 +508,9 @@ class TestVariableSecurity:
         server = MakefileMCPServer(makefile, executor=executor)
         await server.initialize()
 
-        result = await server._handle_call_tool("success", {
-            "variables": {"PATH": "/evil", "LD_PRELOAD": "/evil.so", "VAR": "safe"}
-        })
+        result = await server._handle_call_tool(
+            "success", {"variables": {"PATH": "/evil", "LD_PRELOAD": "/evil.so", "VAR": "safe"}}
+        )
 
         assert "PATH" in result[0].text
         assert "LD_PRELOAD" in result[0].text

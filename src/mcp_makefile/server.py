@@ -20,42 +20,44 @@ logger = logging.getLogger(__name__)
 # Environment variables that are always blocked for security.
 # These could be used for privilege escalation or code injection
 # if an LLM is tricked into passing them via the variables parameter.
-BLOCKED_VARIABLES: frozenset[str] = frozenset({
-    # Path manipulation
-    "PATH",
-    "LD_LIBRARY_PATH",
-    "LD_PRELOAD",
-    "DYLD_LIBRARY_PATH",
-    "DYLD_INSERT_LIBRARIES",
-    "PYTHONPATH",
-    "NODE_PATH",
-    "RUBYLIB",
-    "PERL5LIB",
-    "CLASSPATH",
-    # Shell/execution
-    "SHELL",
-    "BASH_ENV",
-    "ENV",
-    "IFS",
-    "CDPATH",
-    # User identity
-    "HOME",
-    "USER",
-    "LOGNAME",
-    "MAIL",
-    # Proxy (can redirect traffic)
-    "HTTP_PROXY",
-    "HTTPS_PROXY",
-    "ALL_PROXY",
-    "NO_PROXY",
-    # Linker/compiler hijacking
-    "CC",
-    "CXX",
-    "CFLAGS",
-    "CXXFLAGS",
-    "LDFLAGS",
-    "PKG_CONFIG_PATH",
-})
+BLOCKED_VARIABLES: frozenset[str] = frozenset(
+    {
+        # Path manipulation
+        "PATH",
+        "LD_LIBRARY_PATH",
+        "LD_PRELOAD",
+        "DYLD_LIBRARY_PATH",
+        "DYLD_INSERT_LIBRARIES",
+        "PYTHONPATH",
+        "NODE_PATH",
+        "RUBYLIB",
+        "PERL5LIB",
+        "CLASSPATH",
+        # Shell/execution
+        "SHELL",
+        "BASH_ENV",
+        "ENV",
+        "IFS",
+        "CDPATH",
+        # User identity
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "MAIL",
+        # Proxy (can redirect traffic)
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        # Linker/compiler hijacking
+        "CC",
+        "CXX",
+        "CFLAGS",
+        "CXXFLAGS",
+        "LDFLAGS",
+        "PKG_CONFIG_PATH",
+    }
+)
 
 _BLOCKED_VARIABLES_UPPER: frozenset[str] = frozenset(v.upper() for v in BLOCKED_VARIABLES)
 
@@ -255,13 +257,15 @@ class MakefileMCPServer:
             if blocked_found:
                 blocked_list = ", ".join(sorted(blocked_found))
                 logger.warning(f"Blocked dangerous variables: {blocked_list}")
-                return [TextContent(
-                    type="text",
-                    text=f"Error: Blocked dangerous environment variables: {blocked_list}. "
-                         f"These variables cannot be set for security reasons. "
-                         f"Variables like PATH, LD_PRELOAD, and SHELL are blocked because "
-                         f"they can be exploited for privilege escalation or code injection.",
-                )]
+                return [
+                    TextContent(
+                        type="text",
+                        text=f"Error: Blocked dangerous environment variables: {blocked_list}. "
+                        f"These variables cannot be set for security reasons. "
+                        f"Variables like PATH, LD_PRELOAD, and SHELL are blocked because "
+                        f"they can be exploited for privilege escalation or code injection.",
+                    )
+                ]
 
             # Layer 2: If allowlist configured, reject unlisted variables
             if self.allowed_variables is not None:
@@ -270,11 +274,12 @@ class MakefileMCPServer:
                     not_allowed_list = ", ".join(sorted(not_allowed))
                     allowed_list = ", ".join(sorted(self.allowed_variables))
                     logger.warning(f"Rejected variables not in allowlist: {not_allowed_list}")
-                    return [TextContent(
-                        type="text",
-                        text=f"Error: Variables not allowed: {not_allowed_list}. "
-                             f"Allowed variables: {allowed_list}",
-                    )]
+                    return [
+                        TextContent(
+                            type="text",
+                            text=f"Error: Variables not allowed: {not_allowed_list}. Allowed variables: {allowed_list}",
+                        )
+                    ]
 
             env.update(variables)
 
